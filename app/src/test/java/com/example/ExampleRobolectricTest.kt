@@ -11,8 +11,10 @@ import com.example.data.preferences.AetherThemePreset
 import com.example.data.preferences.ExperienceMode
 import com.example.data.preferences.LauncherSettings
 import com.example.data.weather.WeatherRepository
+import com.example.system.QuickMathEvaluator
 import com.example.system.WidgetHostManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,5 +86,15 @@ class ExampleRobolectricTest {
     assertEquals("Clear Sky", WeatherRepository.mapWmoCodeToLabel(0))
     assertEquals("Rain", WeatherRepository.mapWmoCodeToLabel(63))
     assertEquals("Thunderstorm", WeatherRepository.mapWmoCodeToLabel(95))
+  }
+
+  @Test
+  fun `quick math evaluator computes valid expressions and rejects invalid input`() {
+    assertEquals("360", QuickMathEvaluator.evaluateFormatted("24 * 15"))
+    assertEquals("25", QuickMathEvaluator.evaluateFormatted("(100 - 25) / 3"))
+    assertEquals("8.7", QuickMathEvaluator.evaluateFormatted("5.5 + 3.2"))
+    assertNull(QuickMathEvaluator.evaluateFormatted("42"))
+    assertNull(QuickMathEvaluator.evaluateFormatted("10 / 0"))
+    assertNull(QuickMathEvaluator.evaluateFormatted("camera"))
   }
 }

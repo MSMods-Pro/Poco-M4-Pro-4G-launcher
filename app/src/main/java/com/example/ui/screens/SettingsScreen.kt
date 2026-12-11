@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
@@ -174,6 +177,8 @@ fun SettingsScreen(
       LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
+          .widthIn(max = 600.dp)
+          .align(Alignment.CenterHorizontally)
           .fillMaxSize()
           .padding(horizontal = 16.dp)
           .testTag("settings_list")
@@ -249,7 +254,13 @@ fun SettingsScreen(
               onValueChange = { v -> onUpdateSettings { it.copy(screenMarginDp = v.toInt()) } },
               valueRange = 8f..28f
             )
-            OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+              onClick = { showResetConfirm = true },
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+            ) {
               Text("Reset Home Screen Arrangement")
             }
           }
@@ -347,7 +358,13 @@ fun SettingsScreen(
               }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth()) {
+            Button(
+              onClick = onOpenStudio,
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+            ) {
               Text("Open Full Personalization Studio")
             }
           }
@@ -386,11 +403,23 @@ fun SettingsScreen(
         // 7. Widgets
         item {
           SettingsSectionCard("7. Widgets", Icons.Rounded.Widgets) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-              Button(onClick = onOpenWidgetPicker, modifier = Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+              Button(
+                onClick = onOpenWidgetPicker,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                  .weight(1f)
+                  .height(46.dp)
+              ) {
                 Text("Add Widget")
               }
-              OutlinedButton(onClick = onOpenWeatherCityPicker, modifier = Modifier.weight(1f)) {
+              OutlinedButton(
+                onClick = onOpenWeatherCityPicker,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                  .weight(1f)
+                  .height(46.dp)
+              ) {
                 Text("Weather City")
               }
             }
@@ -448,6 +477,14 @@ fun SettingsScreen(
         // 10. Performance
         item {
           SettingsSectionCard("10. Performance", Icons.Rounded.Speed) {
+            val cachedIcons = remember(installedAppsCount, settings.experienceMode) { appRepository.cachedIconCount() }
+            if (systemSnapshot.totalRamMb > 0L) {
+              Text(
+                text = "System RAM: ${systemSnapshot.availableRamMb} MB free / ${systemSnapshot.totalRamMb} MB • Cached Icons: $cachedIcons / 180",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.accent
+              )
+            }
             SettingsToggleRow("Reduce Blur Rendering", settings.reduceBlur) { c ->
               onUpdateSettings { it.copy(reduceBlur = c) }
             }
@@ -457,12 +494,34 @@ fun SettingsScreen(
             SettingsToggleRow("Battery-Aware Weather Cache (30m)", settings.limitBackgroundRefresh) { c ->
               onUpdateSettings { it.copy(limitBackgroundRefresh = c) }
             }
+            Button(
+              onClick = {
+                onUpdateSettings {
+                  it.copy(
+                    experienceMode = ExperienceMode.PERFORMANCE,
+                    reduceBlur = true,
+                    reduceShadows = true,
+                    limitBackgroundRefresh = true
+                  )
+                }
+                onNotify("Mid-range optimization preset applied")
+              },
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+            ) {
+              Text("Apply Mid-Range Optimization Preset")
+            }
             OutlinedButton(
               onClick = {
                 appRepository.clearIconCache()
                 onNotify("Icon LRU memory cache cleared")
               },
-              modifier = Modifier.fillMaxWidth()
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
             ) {
               Text("Clear Icon Memory Cache ($installedAppsCount apps indexed)")
             }
@@ -477,25 +536,29 @@ fun SettingsScreen(
               style = MaterialTheme.typography.labelSmall,
               color = palette.textSecondary
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
               Button(
                 onClick = { exportLauncher.launch("aether_glass_backup_v1.json") },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                   .weight(1f)
+                  .height(46.dp)
                   .testTag("export_backup_btn")
               ) {
-                Icon(Icons.Rounded.Backup, contentDescription = null)
+                Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Export")
               }
               OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                   .weight(1f)
+                  .height(46.dp)
                   .testTag("import_backup_btn")
               ) {
-                Icon(Icons.Rounded.Restore, contentDescription = null)
+                Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Restore")
               }

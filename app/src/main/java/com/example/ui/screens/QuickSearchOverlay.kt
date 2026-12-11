@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,17 +28,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -45,8 +48,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,8 +58,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.AppMetaEntity
 import com.example.data.db.SearchHistoryEntity
@@ -66,9 +69,11 @@ import com.example.data.preferences.LauncherSettings
 import com.example.system.AppRepository
 import com.example.system.ContactResult
 import com.example.system.InstalledApp
+import com.example.system.QuickMathEvaluator
 import com.example.system.SystemControlHelper
 import com.example.ui.components.AppIconItem
 import com.example.ui.components.GlassCard
+import com.example.ui.theme.AetherFonts
 import com.example.ui.theme.LocalAetherPalette
 
 private data class LauncherSettingShortcut(
@@ -160,6 +165,8 @@ fun QuickSearchOverlay(
     else settingShortcuts.filter { it.title.lowercase().contains(q) || it.keywords.contains(q) }
   }
 
+  val mathResult = remember(query) { QuickMathEvaluator.evaluateFormatted(query) }
+
   AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
     Box(
       contentAlignment = Alignment.TopCenter,
@@ -187,48 +194,70 @@ fun QuickSearchOverlay(
       ) {
         GlassCard(
           elevated = true,
-          shape = RoundedCornerShape(if (settings.searchPillRounded) 28.dp else 14.dp),
-          modifier = Modifier.fillMaxWidth()
+          shape = RoundedCornerShape(if (settings.searchPillRounded) 25.dp else 14.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
         ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 4.dp)
+              .fillMaxSize()
+              .padding(start = 16.dp, end = 6.dp)
           ) {
-            OutlinedTextField(
-              value = query,
-              onValueChange = { query = it },
-              placeholder = { Text("Search apps, contacts, settings…", color = palette.textSecondary) },
-              leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.accent) },
-              trailingIcon = {
-                IconButton(
-                  onClick = {
-                    if (query.isNotEmpty()) query = "" else onDismiss()
-                  },
-                  modifier = Modifier.testTag("search_clear_or_close")
-                ) {
-                  Icon(Icons.Rounded.Close, contentDescription = "Clear or close", tint = palette.textSecondary)
-                }
-              },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-              keyboardActions = KeyboardActions(
-                onSearch = {
-                  onRecordQuery(query)
-                  filteredApps.firstOrNull()?.let { onLaunchApp(it) }
-                }
-              ),
-              colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = palette.accent.copy(alpha = 0.0f),
-                unfocusedBorderColor = palette.accent.copy(alpha = 0.0f),
-                focusedTextColor = palette.textPrimary,
-                unfocusedTextColor = palette.textPrimary
-              ),
-              modifier = Modifier
-                .weight(1f)
-                .testTag("quick_search_input")
+            Icon(
+              Icons.Rounded.Search,
+              contentDescription = null,
+              tint = palette.accent,
+              modifier = Modifier.size(20.dp)
             )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+              contentAlignment = Alignment.CenterStart,
+              modifier = Modifier.weight(1f)
+            ) {
+              if (query.isEmpty()) {
+                Text(
+                  text = "Search apps, contacts, math…",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = palette.textSecondary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
+                )
+              }
+              BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
+                cursorBrush = SolidColor(palette.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                  onSearch = {
+                    onRecordQuery(query)
+                    filteredApps.firstOrNull()?.let { onLaunchApp(it) }
+                  }
+                ),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("quick_search_input")
+              )
+            }
+            IconButton(
+              onClick = {
+                if (query.isNotEmpty()) query = "" else onDismiss()
+              },
+              modifier = Modifier
+                .size(42.dp)
+                .testTag("search_clear_or_close")
+            ) {
+              Icon(
+                Icons.Rounded.Close,
+                contentDescription = "Clear or close",
+                tint = palette.textSecondary,
+                modifier = Modifier.size(20.dp)
+              )
+            }
           }
         }
 
@@ -275,9 +304,9 @@ fun QuickSearchOverlay(
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                   Column(modifier = Modifier.padding(14.dp)) {
                     Text("Frequently Used", style = MaterialTheme.typography.labelMedium, color = palette.accent)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
-                      horizontalArrangement = Arrangement.SpaceBetween,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
                       modifier = Modifier.fillMaxWidth()
                     ) {
                       frequentApps.forEach { app ->
@@ -288,10 +317,13 @@ fun QuickSearchOverlay(
                           label = label,
                           appRepository = appRepository,
                           showLabel = true,
-                          iconSizeDp = 48.dp,
+                          iconSizeDp = 46.dp,
                           onClick = { onLaunchApp(app) },
                           modifier = Modifier.weight(1f)
                         )
+                      }
+                      repeat(4 - frequentApps.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                       }
                     }
                   }
@@ -304,9 +336,9 @@ fun QuickSearchOverlay(
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                   Column(modifier = Modifier.padding(14.dp)) {
                     Text("Recently Opened", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
-                      horizontalArrangement = Arrangement.SpaceBetween,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
                       modifier = Modifier.fillMaxWidth()
                     ) {
                       recentApps.forEach { app ->
@@ -317,10 +349,13 @@ fun QuickSearchOverlay(
                           label = label,
                           appRepository = appRepository,
                           showLabel = true,
-                          iconSizeDp = 48.dp,
+                          iconSizeDp = 46.dp,
                           onClick = { onLaunchApp(app) },
                           modifier = Modifier.weight(1f)
                         )
+                      }
+                      repeat(4 - recentApps.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                       }
                     }
                   }
@@ -360,30 +395,66 @@ fun QuickSearchOverlay(
               }
             }
           } else {
+            if (mathResult != null) {
+              item {
+                GlassCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(16.dp)
+                  ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      Icon(Icons.Rounded.Calculate, contentDescription = "Instant Math", tint = palette.accent)
+                      Spacer(modifier = Modifier.width(10.dp))
+                      Column {
+                        Text("INSTANT CALCULATION", style = MaterialTheme.typography.labelSmall, color = palette.accent)
+                        Text(query.trim(), style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+                      }
+                    }
+                    Text(
+                      text = "= $mathResult",
+                      style = MaterialTheme.typography.titleLarge.copy(fontFamily = AetherFonts.JetBrainsMono),
+                      color = palette.textPrimary
+                    )
+                  }
+                }
+              }
+            }
+
             if (filteredApps.isNotEmpty()) {
               item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
-                  Column(modifier = Modifier.padding(14.dp)) {
+                  Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(14.dp)
+                  ) {
                     Text("Applications", style = MaterialTheme.typography.labelMedium, color = palette.accent)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FlowRow(
-                      horizontalArrangement = Arrangement.spacedBy(12.dp),
-                      verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                      filteredApps.forEach { app ->
-                        val label = appMetaMap[app.packageName]?.customLabel ?: app.defaultLabel
-                        AppIconItem(
-                          packageName = app.packageName,
-                          activityName = app.activityName,
-                          label = label,
-                          appRepository = appRepository,
-                          showLabel = true,
-                          iconSizeDp = 48.dp,
-                          onClick = {
-                            onRecordQuery(query)
-                            onLaunchApp(app)
-                          }
-                        )
+                    filteredApps.chunked(4).forEach { rowApps ->
+                      Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                      ) {
+                        rowApps.forEach { app ->
+                          val label = appMetaMap[app.packageName]?.customLabel ?: app.defaultLabel
+                          AppIconItem(
+                            packageName = app.packageName,
+                            activityName = app.activityName,
+                            label = label,
+                            appRepository = appRepository,
+                            showLabel = true,
+                            iconSizeDp = 46.dp,
+                            onClick = {
+                              onRecordQuery(query)
+                              onLaunchApp(app)
+                            },
+                            modifier = Modifier.weight(1f)
+                          )
+                        }
+                        repeat(4 - rowApps.size) {
+                          Spacer(modifier = Modifier.weight(1f))
+                        }
                       }
                     }
                   }
@@ -458,17 +529,32 @@ fun QuickSearchOverlay(
               }
             }
 
-            if (filteredApps.isEmpty() && contactResults.isEmpty() && filteredSettings.isEmpty()) {
-              item {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                  Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .padding(24.dp)
-                  ) {
-                    Text("No matching apps, contacts, or launcher settings", color = palette.textSecondary)
+            // Web Search action card
+            item {
+              GlassCard(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .height(52.dp)
+                  .clickable {
+                    onRecordQuery(query)
+                    systemHelper.openWebSearch(query)
                   }
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+                ) {
+                  Icon(Icons.Rounded.Public, contentDescription = "Search Web", tint = palette.accent, modifier = Modifier.size(20.dp))
+                  Spacer(modifier = Modifier.width(10.dp))
+                  Text(
+                    text = "Search web for \"${query.trim()}\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                  )
                 }
               }
             }

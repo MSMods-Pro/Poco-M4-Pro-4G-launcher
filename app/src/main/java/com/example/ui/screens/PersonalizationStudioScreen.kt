@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
@@ -61,7 +61,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.example.data.preferences.AetherFontOption
 import com.example.data.preferences.AetherThemePreset
 import com.example.data.preferences.AnimationSpeed
@@ -150,7 +149,7 @@ fun PersonalizationStudioScreen(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 12.dp, vertical = 8.dp)
+          .padding(horizontal = 12.dp, vertical = 6.dp)
       ) {
         IconButton(onClick = onBack, modifier = Modifier.testTag("studio_back_btn")) {
           Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = palette.textPrimary)
@@ -161,24 +160,26 @@ fun PersonalizationStudioScreen(
         }
       }
 
-      // Live Preview Card
+      // Compact Live Preview Card
       Box(
         modifier = Modifier
+          .widthIn(max = 600.dp)
+          .align(Alignment.CenterHorizontally)
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 6.dp)
+          .padding(horizontal = 16.dp, vertical = 4.dp)
       ) {
         GlassCard(
           elevated = true,
-          shape = RoundedCornerShape(24.dp),
+          shape = RoundedCornerShape(22.dp),
           modifier = Modifier.fillMaxWidth()
         ) {
-          Column(modifier = Modifier.padding(12.dp)) {
+          Column(modifier = Modifier.padding(10.dp)) {
             Text(
               "LIVE PREVIEW • ${settings.themePreset.displayName.uppercase()} • ${settings.experienceMode.displayName.uppercase()}",
               style = MaterialTheme.typography.labelSmall,
               color = palette.accent
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             AetherClockWidget()
           }
         }
@@ -202,8 +203,10 @@ fun PersonalizationStudioScreen(
       LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
+          .widthIn(max = 600.dp)
+          .align(Alignment.CenterHorizontally)
           .fillMaxSize()
-          .padding(16.dp)
+          .padding(horizontal = 16.dp, vertical = 12.dp)
       ) {
         when (selectedTab) {
           0 -> {
@@ -378,20 +381,26 @@ fun PersonalizationStudioScreen(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                       )
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(46.dp)
                   ) {
-                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Choose from Gallery (Photo Picker)")
+                    Text("Choose from Gallery")
                   }
                   OutlinedButton(
                     onClick = {
                       onUpdateSettings { it.copy(wallpaperSource = WallpaperSource.SYSTEM_WALLPAPER) }
                       systemHelper.openLiveWallpaperChooser()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(46.dp)
                   ) {
-                    Icon(Icons.Rounded.Wallpaper, contentDescription = null)
+                    Icon(Icons.Rounded.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Use System / Live Wallpaper")
                   }

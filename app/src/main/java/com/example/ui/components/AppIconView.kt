@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -52,7 +51,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 fun iconShapeFor(option: IconShapeOption): Shape = when (option) {
-  IconShapeOption.SQUIRCLE -> RoundedCornerShape(percent = 30)
+  IconShapeOption.SQUIRCLE -> RoundedCornerShape(percent = 28)
   IconShapeOption.CIRCLE -> CircleShape
   IconShapeOption.ROUNDED_SQUARE -> RoundedCornerShape(14.dp)
   IconShapeOption.TEARDROP -> RoundedCornerShape(
@@ -106,17 +105,21 @@ fun AppIconItem(
     }
   }
 
+  val cellHeight = if (showLabel) iconSizeDp + 28.dp else iconSizeDp + 8.dp
+
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
     modifier = modifier
+      .fillMaxWidth()
+      .height(cellHeight)
       .minimumInteractiveComponentSize()
-      .clip(RoundedCornerShape(18.dp))
+      .clip(RoundedCornerShape(16.dp))
       .combinedClickable(
         onClick = onClick,
         onLongClick = onLongClick
       )
-      .padding(vertical = 4.dp, horizontal = 2.dp)
+      .padding(horizontal = 2.dp, vertical = 2.dp)
   ) {
     Box(
       contentAlignment = Alignment.Center,
@@ -137,7 +140,11 @@ fun AppIconItem(
     ) {
       val bmp = iconBitmap
       if (bmp != null) {
-        val pad = if (settings.iconPackStyle == IconPackStyle.SYSTEM) 0.dp else 6.dp
+        val pad = when (settings.iconPackStyle) {
+          IconPackStyle.SYSTEM -> 0.dp
+          IconPackStyle.GLASS_FRAME -> 4.dp
+          IconPackStyle.MONOCHROME_TINT -> 5.dp
+        }
         Image(
           bitmap = bmp,
           contentDescription = label,
@@ -153,7 +160,7 @@ fun AppIconItem(
           imageVector = Icons.Rounded.Apps,
           contentDescription = label,
           tint = palette.accent,
-          modifier = Modifier.size(iconSizeDp * 0.54f)
+          modifier = Modifier.size(iconSizeDp * 0.52f)
         )
       }
     }
@@ -167,7 +174,9 @@ fun AppIconItem(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
-        modifier = Modifier.widthIn(max = iconSizeDp + 22.dp)
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 2.dp)
       )
     }
   }

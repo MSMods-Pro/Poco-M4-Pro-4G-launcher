@@ -2,6 +2,7 @@ package com.example.system
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
@@ -25,6 +26,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.annotation.DrawableRes
@@ -58,10 +60,13 @@ data class SystemStatusSnapshot(
   val isAirplaneModeOn: Boolean = false,
   val isNightModeOn: Boolean = false,
   val brightness01: Float = 0.5f,
+  val mediaVolume01: Float = 0.5f,
   val canWriteSettings: Boolean = false,
   val isDefaultLauncher: Boolean = false,
   val isDeviceAdminActive: Boolean = false,
-  val ringerModeLabel: String = "Normal"
+  val ringerModeLabel: String = "Normal",
+  val availableRamMb: Long = 0L,
+  val totalRamMb: Long = 0L
 )
 
 class SystemControlHelper(private val context: Context) {
@@ -178,6 +183,12 @@ class SystemControlHelper(private val context: Context) {
       AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
       else -> "Normal"
     }
+    val maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1)
+    val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7
+
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val memInfo = ActivityManager.MemoryInfo()
+    am?.getMemoryInfo(memInfo)
 
     return SystemStatusSnapshot(
       isWifiEnabled = wifiEnabled,
@@ -185,11 +196,40 @@ class SystemControlHelper(private val context: Context) {
       isAirplaneModeOn = airplaneOn,
       isNightModeOn = nightOn,
       brightness01 = (rawBrightness / 255f).coerceIn(0.05f, 1f),
+      mediaVolume01 = (curVol / maxVol.toFloat()).coerceIn(0f, 1f),
       canWriteSettings = Settings.System.canWrite(context),
       isDefaultLauncher = isDefaultLauncher(),
       isDeviceAdminActive = isDeviceAdminActive(),
-      ringerModeLabel = ringerLabel
+      ringerModeLabel = ringerLabel,
+      availableRamMb = memInfo.availMem / (1024L * 1024L),
+      totalRamMb = memInfo.totalMem / (1024L * 1024L)
     )
+  }
+
+  fun setMediaVolume(fraction: Float) {
+    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    val target = (fraction.coerceIn(0f, 1f) * maxVol).toInt()
+    runCatching {
+      audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+    }
+  }
+
+  fun openClockApp() {
+    val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+    runCatching { context.startActivity(intent) }
+  }
+
+  fun openWebSearch(query: String) {
+    val clean = query.trim()
+    if (clean.isEmpty()) return
+    val url = "https://www.google.com/search?q=${Uri.encode(clean)}"
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+    runCatching { context.startActivity(intent) }
   }
 
   fun setSystemBrightness(fraction: Float): Boolean {

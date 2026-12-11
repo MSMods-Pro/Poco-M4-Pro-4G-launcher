@@ -52,6 +52,18 @@ fun GlassCard(
     colors = listOf(palette.glassBorderStart, palette.glassBorderEnd)
   )
 
+  val sheenBrush = if (!settings.reduceShadows && settings.experienceMode != com.example.data.preferences.ExperienceMode.PERFORMANCE) {
+    Brush.verticalGradient(
+      colors = listOf(
+        Color.White.copy(alpha = if (palette.isLight) 0.24f else 0.09f),
+        Color.Transparent,
+        palette.accent.copy(alpha = if (elevated) 0.06f else 0.02f)
+      )
+    )
+  } else {
+    null
+  }
+
   Box(
     modifier = modifier
       .then(
@@ -68,6 +80,7 @@ fun GlassCard(
       )
       .clip(shape)
       .background(bg)
+      .then(if (sheenBrush != null) Modifier.background(sheenBrush) else Modifier)
       .border(borderWidth, borderBrush, shape),
     content = content
   )

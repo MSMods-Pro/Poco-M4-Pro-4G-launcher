@@ -140,6 +140,7 @@ fun AetherGlassApp(viewModel: LauncherViewModel) {
           onLaunchApp = viewModel::launchApp,
           onPinAppToHome = { app, page, toDock -> viewModel.pinAppToHome(app, page, toDock) },
           onCreateFolder = { title, pkgs, page -> viewModel.createFolder(title, pkgs, page, false) },
+          onUpdateFolder = { folder, pkgs, title -> viewModel.updateFolderPackages(folder, pkgs, title) },
           onDeleteFolder = viewModel::deleteFolder,
           onRemoveHomeItem = viewModel::removeHomeItem,
           onMoveHomeItem = viewModel::moveHomeItem,
@@ -148,6 +149,7 @@ fun AetherGlassApp(viewModel: LauncherViewModel) {
           onRefreshWeather = { viewModel.refreshWeather(force = true) },
           onOpenWeatherCityPicker = { viewModel.setOverlay(ActiveOverlay.WEATHER_CITY_PICKER) },
           onOpenBatterySettings = { viewModel.systemHelper.openBatterySettings() },
+          onOpenClockApp = { viewModel.systemHelper.openClockApp() },
           onOpenDefaultHomeSettings = { viewModel.systemHelper.openDefaultHomeSettings() },
           onDismissOnboardingBanner = {
             viewModel.updateSettings { it.copy(onboardingDismissed = true) }

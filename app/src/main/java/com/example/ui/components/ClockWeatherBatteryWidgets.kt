@@ -49,6 +49,7 @@ import com.example.ui.theme.LocalAetherPalette
 import com.example.ui.theme.LocalAetherSettings
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -91,22 +92,22 @@ fun AetherClockWidget(
     modifier = modifier
       .fillMaxWidth()
       .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-    shape = RoundedCornerShape(26.dp)
+    shape = RoundedCornerShape(24.dp)
   ) {
     when (settings.clockStyle) {
       ClockStyleOption.MONO_TELEMETRY -> {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
           Text(
             text = "SYS // LOCAL TIME",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherFonts.JetBrainsMono),
             color = palette.accent
           )
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(2.dp))
           Row(verticalAlignment = Alignment.Bottom) {
             Text(
               text = timeStr,
               fontFamily = clockFont,
-              fontSize = 40.sp,
+              fontSize = 36.sp,
               fontWeight = FontWeight.Bold,
               color = palette.textPrimary
             )
@@ -115,15 +116,15 @@ fun AetherClockWidget(
               Text(
                 text = amPm,
                 fontFamily = clockFont,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 color = palette.accent,
-                modifier = Modifier.padding(bottom = 6.dp)
+                modifier = Modifier.padding(bottom = 5.dp)
               )
             }
           }
           Text(
             text = dateStr.uppercase(),
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherFonts.JetBrainsMono),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherFonts.JetBrainsMono),
             color = palette.textSecondary
           )
         }
@@ -133,19 +134,19 @@ fun AetherClockWidget(
           horizontalAlignment = Alignment.CenterHorizontally,
           modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 18.dp, horizontal = 16.dp)
+            .padding(vertical = 14.dp, horizontal = 16.dp)
         ) {
           Text(
             text = timeStr,
             fontFamily = clockFont,
-            fontSize = 54.sp,
+            fontSize = 46.sp,
             fontWeight = FontWeight.Light,
-            letterSpacing = (-1.5).sp,
+            letterSpacing = (-1.2).sp,
             color = palette.textPrimary
           )
           Text(
             text = dateStr,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = palette.textSecondary
           )
         }
@@ -156,13 +157,13 @@ fun AetherClockWidget(
           horizontalArrangement = Arrangement.SpaceBetween,
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
           Column {
             Text(
               text = timeStr,
               fontFamily = clockFont,
-              fontSize = 38.sp,
+              fontSize = 36.sp,
               fontWeight = FontWeight.Medium,
               color = palette.textPrimary
             )
@@ -175,9 +176,9 @@ fun AetherClockWidget(
           if (amPm.isNotEmpty()) {
             Box(
               modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(palette.accent.copy(alpha = 0.16f))
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
               Text(
                 text = amPm,
@@ -189,19 +190,33 @@ fun AetherClockWidget(
         }
       }
       ClockStyleOption.FUTURISTIC_DUAL -> {
+        val hourOfDay = remember(nowMs) {
+          Calendar.getInstance().apply { timeInMillis = nowMs }.get(Calendar.HOUR_OF_DAY)
+        }
+        val greeting = when (hourOfDay) {
+          in 5..11 -> "GOOD MORNING"
+          in 12..16 -> "GOOD AFTERNOON"
+          in 17..21 -> "GOOD EVENING"
+          else -> "NIGHT MODE"
+        }
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
           Column {
+            Text(
+              text = greeting,
+              style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherFonts.JetBrainsMono),
+              color = palette.accent
+            )
             Row(verticalAlignment = Alignment.Bottom) {
               Text(
                 text = timeStr,
                 fontFamily = clockFont,
-                fontSize = 44.sp,
+                fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-1).sp,
                 color = palette.textPrimary
@@ -212,19 +227,19 @@ fun AetherClockWidget(
                   text = amPm,
                   style = MaterialTheme.typography.labelMedium,
                   color = palette.accent,
-                  modifier = Modifier.padding(bottom = 8.dp)
+                  modifier = Modifier.padding(bottom = 7.dp)
                 )
               }
             }
             Text(
               text = dateStr,
-              style = MaterialTheme.typography.bodyLarge,
+              style = MaterialTheme.typography.bodyMedium,
               color = palette.textSecondary
             )
           }
           Box(
             modifier = Modifier
-              .size(width = 4.dp, height = 48.dp)
+              .size(width = 4.dp, height = 50.dp)
               .clip(RoundedCornerShape(4.dp))
               .background(
                 Brush.verticalGradient(listOf(palette.gradientStart, palette.gradientEnd))
@@ -258,28 +273,28 @@ fun AetherWeatherWidget(
     modifier = modifier
       .fillMaxWidth()
       .clickable(onClick = onOpenCityPicker),
-    shape = RoundedCornerShape(24.dp)
+    shape = RoundedCornerShape(22.dp)
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 14.dp)
+        .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(palette.accent.copy(alpha = 0.16f))
         ) {
           Icon(
             imageVector = icon,
             contentDescription = weather.conditionLabel,
             tint = palette.accent,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
           )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -302,8 +317,8 @@ fun AetherWeatherWidget(
           Text(
             text = buildString {
               append(weather.cityName)
-              weather.humidity?.let { append(" • $it% RH") }
-              weather.windSpeedKmh?.let { append(" • ${it.roundToInt()} km/h") }
+              weather.feelsLike?.let { append(" • Feels ${it.roundToInt()}$unitSymbol") }
+              weather.humidity?.let { append(" • $it%") }
             },
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
@@ -313,7 +328,7 @@ fun AetherWeatherWidget(
         }
       }
 
-      IconButton(onClick = onRefresh) {
+      IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
         if (weather.isLoading) {
           CircularProgressIndicator(
             modifier = Modifier.size(18.dp),
@@ -324,7 +339,8 @@ fun AetherWeatherWidget(
           Icon(
             imageVector = Icons.Rounded.Refresh,
             contentDescription = "Refresh weather",
-            tint = palette.textSecondary
+            tint = palette.textSecondary,
+            modifier = Modifier.size(20.dp)
           )
         }
       }
@@ -345,9 +361,9 @@ fun AetherBatteryWidget(
     modifier = modifier
       .fillMaxWidth()
       .clickable(onClick = onClick),
-    shape = RoundedCornerShape(24.dp)
+    shape = RoundedCornerShape(22.dp)
   ) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -358,7 +374,7 @@ fun AetherBatteryWidget(
             imageVector = if (telemetry.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
             contentDescription = "Battery",
             tint = palette.accent,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
           )
           Spacer(modifier = Modifier.width(8.dp))
           Text(
@@ -373,19 +389,19 @@ fun AetherBatteryWidget(
           color = palette.textSecondary
         )
       }
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(8.dp))
       Box(
         modifier = Modifier
           .fillMaxWidth()
-          .height(7.dp)
-          .clip(RoundedCornerShape(4.dp))
+          .height(6.dp)
+          .clip(RoundedCornerShape(3.dp))
           .background(palette.textSecondary.copy(alpha = 0.2f))
       ) {
         Box(
           modifier = Modifier
             .fillMaxWidth(barFraction)
-            .height(7.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
             .background(
               Brush.horizontalGradient(listOf(palette.gradientStart, palette.gradientEnd))
             )

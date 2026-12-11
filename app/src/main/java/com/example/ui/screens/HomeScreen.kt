@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,10 +47,12 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -58,9 +61,12 @@ import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,7 +112,7 @@ import com.example.viewmodel.ActiveOverlay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
   settings: LauncherSettings,
@@ -126,6 +132,7 @@ fun HomeScreen(
   onLaunchApp: (String, String?) -> Unit,
   onPinAppToHome: (InstalledApp, Int, Boolean) -> Unit,
   onCreateFolder: (String, List<String>, Int) -> Unit,
+  onUpdateFolder: (FolderEntity, List<String>, String?) -> Unit,
   onDeleteFolder: (FolderEntity) -> Unit,
   onRemoveHomeItem: (HomeItemEntity) -> Unit,
   onMoveHomeItem: (HomeItemEntity, Int, Int) -> Unit,
@@ -134,6 +141,7 @@ fun HomeScreen(
   onRefreshWeather: () -> Unit,
   onOpenWeatherCityPicker: () -> Unit,
   onOpenBatterySettings: () -> Unit,
+  onOpenClockApp: () -> Unit,
   onOpenDefaultHomeSettings: () -> Unit,
   onDismissOnboardingBanner: () -> Unit,
   onOpenOverlay: (ActiveOverlay) -> Unit,
@@ -162,6 +170,8 @@ fun HomeScreen(
   }
 
   var openedFolder by remember { mutableStateOf<FolderEntity?>(null) }
+  var folderToEdit by remember { mutableStateOf<FolderEntity?>(null) }
+  var contextMenuHomeItem by remember { mutableStateOf<HomeItemEntity?>(null) }
   var selectedItemForMove by remember { mutableStateOf<HomeItemEntity?>(null) }
   var showAddAppDialog by remember { mutableStateOf(false) }
   var showCreateFolderDialog by remember { mutableStateOf(false) }
@@ -234,71 +244,13 @@ fun HomeScreen(
         .windowInsetsPadding(WindowInsets.systemBars)
         .padding(horizontal = settings.screenMarginDp.dp)
     ) {
-      // Top Ambient Utility Strip (Non-intrusive, crisp glass pills)
-      if (settings.experienceMode != ExperienceMode.IMMERSIVE) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 8.dp)
-        ) {
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassPill(
-              onClick = { onOpenOverlay(ActiveOverlay.CONTROL_CENTER) },
-              modifier = Modifier.testTag("home_control_center_pill")
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-              ) {
-                Icon(Icons.Rounded.Tune, contentDescription = "Control Center", tint = palette.accent, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Control", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
-              }
-            }
-            GlassPill(
-              onClick = { onOpenOverlay(ActiveOverlay.WORKSPACE_OVERVIEW) },
-              modifier = Modifier.testTag("home_overview_pill")
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-              ) {
-                Icon(Icons.Rounded.GridView, contentDescription = "Workspace Overview", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("${pagerState.currentPage + 1}/$pageCount", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
-              }
-            }
-          }
-
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlassPill(
-              onClick = { onOpenOverlay(ActiveOverlay.PERSONALIZATION_STUDIO) },
-              modifier = Modifier.testTag("home_studio_pill")
-            ) {
-              Box(modifier = Modifier.padding(8.dp)) {
-                Icon(Icons.Rounded.Palette, contentDescription = "Personalization Studio", tint = palette.accent, modifier = Modifier.size(18.dp))
-              }
-            }
-            GlassPill(
-              onClick = { onOpenOverlay(ActiveOverlay.SETTINGS) },
-              modifier = Modifier.testTag("home_settings_pill")
-            ) {
-              Box(modifier = Modifier.padding(8.dp)) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-              }
-            }
-          }
-        }
-      } else {
-        Spacer(modifier = Modifier.height(14.dp))
-      }
+      // Clean top breathing space over wallpaper
+      Spacer(modifier = Modifier.height(if (isEditing) 8.dp else 12.dp))
 
       // Optional Default Launcher prompt banner (only when not default & not dismissed)
       if (!systemSnapshot.isDefaultLauncher && !settings.onboardingDismissed && !isEditing && settings.experienceMode != ExperienceMode.IMMERSIVE) {
         GlassCard(
-          shape = RoundedCornerShape(18.dp),
+          shape = RoundedCornerShape(16.dp),
           modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
@@ -398,6 +350,11 @@ fun HomeScreen(
               }
             }
           } else {
+            val adaptiveHomeIconDp = when {
+              settings.homeColumns >= 6 -> settings.iconSizeDp.coerceAtMost(44).dp
+              settings.homeColumns == 5 -> settings.iconSizeDp.coerceAtMost(48).dp
+              else -> settings.iconSizeDp.coerceIn(44, 58).dp
+            }
             items(
               items = pageItems,
               key = { it.id },
@@ -408,11 +365,30 @@ fun HomeScreen(
               }
             ) { item ->
               val type = runCatching { HomeItemType.valueOf(item.itemType) }.getOrDefault(HomeItemType.APP)
-              Column(modifier = Modifier.fillMaxWidth()) {
+              val isSelectedForEdit = isEditing && selectedItemForMove?.id == item.id
+              val isSwapCandidate = isEditing &&
+                selectedItemForMove != null &&
+                selectedItemForMove?.id != item.id &&
+                selectedItemForMove?.itemType == HomeItemType.APP.name &&
+                type == HomeItemType.APP
+
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .then(
+                    when {
+                      isSelectedForEdit -> Modifier.border(1.5.dp, palette.accent, RoundedCornerShape(16.dp))
+                      isSwapCandidate -> Modifier.border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                      else -> Modifier
+                    }
+                  )
+              ) {
                 when (type) {
                   HomeItemType.BUILT_IN_CLOCK -> {
                     AetherClockWidget(
-                      onClick = { if (isEditing) widgetToResize = item }
+                      onClick = {
+                        if (isEditing) selectedItemForMove = item else onOpenClockApp()
+                      }
                     )
                   }
                   HomeItemType.BUILT_IN_WEATHER -> {
@@ -425,11 +401,13 @@ fun HomeScreen(
                   HomeItemType.BUILT_IN_BATTERY -> {
                     AetherBatteryWidget(
                       telemetry = batteryTelemetry,
-                      onClick = onOpenBatterySettings
+                      onClick = {
+                        if (isEditing) selectedItemForMove = item else onOpenBatterySettings()
+                      }
                     )
                   }
                   HomeItemType.NATIVE_WIDGET -> {
-                    val heightDp = (item.spanY.coerceIn(1, 4) * 92).dp
+                    val heightDp = (item.spanY.coerceIn(1, 4) * 88).dp
                     NativeWidgetHostCard(
                       appWidgetId = item.appWidgetId,
                       providerComponent = item.widgetProviderComponent,
@@ -442,85 +420,75 @@ fun HomeScreen(
                     val folder = item.folderId?.let { folderMap[it] }
                     FolderTile(
                       title = folder?.title ?: item.customTitle ?: "Folder",
-                      iconSizeDp = settings.iconSizeDp.dp,
+                      iconSizeDp = adaptiveHomeIconDp,
                       showLabel = settings.showHomeLabels,
                       onClick = {
-                        if (isEditing) selectedItemForMove = item
+                        if (isEditing) selectedItemForMove = if (selectedItemForMove?.id == item.id) null else item
                         else if (folder != null) openedFolder = folder
                       },
-                      onLongClick = { onOpenOverlay(ActiveOverlay.HOME_EDITOR) }
+                      onLongClick = {
+                        selectedItemForMove = item
+                        onOpenOverlay(ActiveOverlay.HOME_EDITOR)
+                      }
                     )
                   }
                   HomeItemType.APP -> {
                     val pkg = item.packageName.orEmpty()
                     val app = appMap[pkg]
                     val label = appMetaMap[pkg]?.customLabel ?: item.customTitle ?: app?.defaultLabel ?: pkg
-                    val isSwapTarget = selectedItemForMove != null && selectedItemForMove?.id != item.id
-                    Box(
-                      modifier = Modifier
-                        .then(
-                          if (selectedItemForMove?.id == item.id) {
-                            Modifier.border(2.dp, palette.accent, RoundedCornerShape(18.dp))
-                          } else if (isSwapTarget) {
-                            Modifier.border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                          } else Modifier
-                        )
-                    ) {
-                      AppIconItem(
-                        packageName = pkg,
-                        activityName = item.activityName ?: app?.activityName,
-                        label = label,
-                        appRepository = appRepository,
-                        showLabel = settings.showHomeLabels,
-                        onClick = {
-                          if (isEditing) {
-                            val pending = selectedItemForMove
-                            if (pending == null) {
-                              selectedItemForMove = item
-                            } else if (pending.id == item.id) {
-                              selectedItemForMove = null
-                            } else {
-                              onSwapHomeItems(pending, item)
-                              selectedItemForMove = null
-                            }
+                    AppIconItem(
+                      packageName = pkg,
+                      activityName = item.activityName ?: app?.activityName,
+                      label = label,
+                      appRepository = appRepository,
+                      showLabel = settings.showHomeLabels,
+                      iconSizeDp = adaptiveHomeIconDp,
+                      onClick = {
+                        if (isEditing) {
+                          val pending = selectedItemForMove
+                          if (pending == null || pending.itemType != HomeItemType.APP.name) {
+                            selectedItemForMove = item
+                          } else if (pending.id == item.id) {
+                            selectedItemForMove = null
                           } else {
-                            onLaunchApp(pkg, item.activityName ?: app?.activityName)
+                            onSwapHomeItems(pending, item)
+                            selectedItemForMove = null
                           }
-                        },
-                        onLongClick = {
-                          selectedItemForMove = item
-                          onOpenOverlay(ActiveOverlay.HOME_EDITOR)
+                        } else {
+                          onLaunchApp(pkg, item.activityName ?: app?.activityName)
                         }
-                      )
-                    }
+                      },
+                      onLongClick = {
+                        if (isEditing) {
+                          selectedItemForMove = item
+                        } else {
+                          contextMenuHomeItem = item
+                        }
+                      }
+                    )
                   }
                 }
 
                 if (isEditing) {
-                  Row(
-                    horizontalArrangement = Arrangement.Center,
+                  Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                      .fillMaxWidth()
-                      .padding(top = 2.dp)
+                      .align(Alignment.TopEnd)
+                      .padding(2.dp)
+                      .size(20.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.error.copy(alpha = 0.9f))
+                      .clickable {
+                        if (selectedItemForMove?.id == item.id) selectedItemForMove = null
+                        onRemoveHomeItem(item)
+                      }
                   ) {
-                    if (type == HomeItemType.NATIVE_WIDGET || type == HomeItemType.BUILT_IN_CLOCK) {
-                      IconButton(onClick = { widgetToResize = item }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Rounded.AspectRatio, contentDescription = "Resize", tint = palette.accent, modifier = Modifier.size(16.dp))
-                      }
-                    }
-                    if (page > 0) {
-                      IconButton(onClick = { onMoveHomeItem(item, page - 1, 0) }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Move Left Page", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
-                      }
-                    }
-                    if (page < pageCount - 1) {
-                      IconButton(onClick = { onMoveHomeItem(item, page + 1, 0) }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Move Right Page", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
-                      }
-                    }
-                    IconButton(onClick = { onRemoveHomeItem(item) }, modifier = Modifier.size(30.dp)) {
-                      Icon(Icons.Rounded.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                    }
+                    Icon(
+                      Icons.Rounded.Close,
+                      contentDescription = "Remove Item",
+                      tint = MaterialTheme.colorScheme.onError,
+                      modifier = Modifier.size(13.dp)
+                    )
                   }
                 }
               }
@@ -543,7 +511,7 @@ fun HomeScreen(
             Box(
               modifier = Modifier
                 .padding(horizontal = 4.dp)
-                .size(width = if (selected) 18.dp else 7.dp, height = 7.dp)
+                .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
                 .clip(CircleShape)
                 .background(if (selected) palette.accent else palette.textSecondary.copy(alpha = 0.35f))
                 .clickable { scope.launch { pagerState.animateScrollToPage(idx) } }
@@ -552,34 +520,50 @@ fun HomeScreen(
         }
       }
 
-      // Custom Search Bar on Home
+      // Clean Home Search Bar (Exact 48dp height with 1-tap Control Center & App Drawer)
       if (settings.showHomeSearchBar && !isEditing && settings.experienceMode != ExperienceMode.MINIMAL) {
         GlassPill(
           onClick = { onOpenOverlay(ActiveOverlay.QUICK_SEARCH) },
           modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp)
+            .height(48.dp)
             .testTag("home_search_bar")
         ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 12.dp)
+              .fillMaxSize()
+              .padding(start = 16.dp, end = 6.dp)
           ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Rounded.Search, contentDescription = "Quick Search", tint = palette.accent, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+              Icon(Icons.Rounded.Search, contentDescription = "Quick Search", tint = palette.accent, modifier = Modifier.size(19.dp))
               Spacer(modifier = Modifier.width(10.dp))
-              Text("Search apps, contacts, settings…", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+              Text(
+                text = "Search",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+                maxLines = 1
+              )
             }
-            IconButton(
-              onClick = { onOpenOverlay(ActiveOverlay.APP_DRAWER) },
-              modifier = Modifier
-                .size(28.dp)
-                .testTag("home_open_drawer_btn")
-            ) {
-              Icon(Icons.Rounded.Apps, contentDescription = "Open App Drawer", tint = palette.accent, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(
+                onClick = { onOpenOverlay(ActiveOverlay.CONTROL_CENTER) },
+                modifier = Modifier
+                  .size(40.dp)
+                  .testTag("home_control_center_pill")
+              ) {
+                Icon(Icons.Rounded.Tune, contentDescription = "Control Center", tint = palette.textSecondary, modifier = Modifier.size(19.dp))
+              }
+              IconButton(
+                onClick = { onOpenOverlay(ActiveOverlay.APP_DRAWER) },
+                modifier = Modifier
+                  .size(40.dp)
+                  .testTag("home_open_drawer_btn")
+              ) {
+                Icon(Icons.Rounded.Apps, contentDescription = "Open App Drawer", tint = palette.accent, modifier = Modifier.size(20.dp))
+              }
             }
           }
         }
@@ -587,41 +571,86 @@ fun HomeScreen(
 
       // Favorite App Dock OR Immersive Floating Action Pill OR Home Editor Toolbar
       if (isEditing) {
+        val activeEditItem = selectedItemForMove?.let { sel -> homeItems.find { it.id == sel.id } }
+        val activeEditType = activeEditItem?.let { runCatching { HomeItemType.valueOf(it.itemType) }.getOrNull() }
         GlassCard(
           elevated = true,
-          shape = RoundedCornerShape(26.dp),
+          shape = RoundedCornerShape(24.dp),
           modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = 10.dp)
             .testTag("home_editor_bar")
         ) {
-          Column(modifier = Modifier.padding(12.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
               modifier = Modifier.fillMaxWidth()
             ) {
               Text(
-                text = if (selectedItemForMove != null) "Tap another app to swap" else "Home Studio (Page ${pagerState.currentPage + 1})",
+                text = when {
+                  activeEditItem == null -> "Page ${pagerState.currentPage + 1} of $pageCount"
+                  activeEditType == HomeItemType.APP -> "Tap another app to swap or move page"
+                  else -> "Selected item • Page ${pagerState.currentPage + 1}"
+                },
                 style = MaterialTheme.typography.labelMedium,
-                color = palette.accent
+                color = palette.accent,
+                modifier = Modifier.weight(1f)
               )
-              TextButton(onClick = onCloseEditor) {
+              if (activeEditItem != null) {
+                TextButton(onClick = { selectedItemForMove = null }) {
+                  Text("Clear", color = palette.textSecondary)
+                }
+              }
+              TextButton(onClick = {
+                selectedItemForMove = null
+                onCloseEditor()
+              }) {
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Done", color = palette.accent)
               }
             }
-            Row(
-              horizontalArrangement = Arrangement.SpaceAround,
-              modifier = Modifier.fillMaxWidth()
-            ) {
-              EditorToolButton(Icons.Rounded.Widgets, "Widgets") { onOpenOverlay(ActiveOverlay.WIDGET_PICKER) }
-              EditorToolButton(Icons.Rounded.Apps, "Add App") { showAddAppDialog = true }
-              EditorToolButton(Icons.Rounded.CreateNewFolder, "Folder") { showCreateFolderDialog = true }
-              EditorToolButton(Icons.Rounded.Wallpaper, "Wallpaper") { onOpenOverlay(ActiveOverlay.PERSONALIZATION_STUDIO) }
-              EditorToolButton(Icons.Rounded.Settings, "Grid") { onOpenOverlay(ActiveOverlay.SETTINGS) }
+            Spacer(modifier = Modifier.height(4.dp))
+            if (activeEditItem != null) {
+              Row(
+                horizontalArrangement = Arrangement.SpaceAround,
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                if (activeEditItem.pageIndex > 0) {
+                  EditorToolButton(Icons.AutoMirrored.Rounded.ArrowBack, "Move Left") {
+                    onMoveHomeItem(activeEditItem, activeEditItem.pageIndex - 1, 0)
+                    selectedItemForMove = null
+                  }
+                }
+                if (activeEditItem.pageIndex < pageCount - 1) {
+                  EditorToolButton(Icons.AutoMirrored.Rounded.ArrowForward, "Move Right") {
+                    onMoveHomeItem(activeEditItem, activeEditItem.pageIndex + 1, 0)
+                    selectedItemForMove = null
+                  }
+                }
+                if (activeEditType == HomeItemType.NATIVE_WIDGET || activeEditType == HomeItemType.BUILT_IN_CLOCK) {
+                  EditorToolButton(Icons.Rounded.AspectRatio, "Resize") {
+                    widgetToResize = activeEditItem
+                  }
+                }
+                EditorToolButton(Icons.Rounded.Delete, "Remove") {
+                  onRemoveHomeItem(activeEditItem)
+                  selectedItemForMove = null
+                }
+              }
+            } else {
+              Row(
+                horizontalArrangement = Arrangement.SpaceAround,
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                EditorToolButton(Icons.Rounded.Widgets, "Widgets") { onOpenOverlay(ActiveOverlay.WIDGET_PICKER) }
+                EditorToolButton(Icons.Rounded.Apps, "Add App") { showAddAppDialog = true }
+                EditorToolButton(Icons.Rounded.CreateNewFolder, "Folder") { showCreateFolderDialog = true }
+                EditorToolButton(Icons.Rounded.GridView, "Pages") { onOpenOverlay(ActiveOverlay.WORKSPACE_OVERVIEW) }
+                EditorToolButton(Icons.Rounded.Wallpaper, "Style") { onOpenOverlay(ActiveOverlay.PERSONALIZATION_STUDIO) }
+              }
             }
           }
         }
@@ -648,9 +677,14 @@ fun HomeScreen(
           }
         }
       } else if (settings.showDock && dockItems.isNotEmpty()) {
+        val dockIconDp = if (dockItems.size >= 5) {
+          (settings.iconSizeDp - 8).coerceIn(38, 44).dp
+        } else {
+          (settings.iconSizeDp - 4).coerceIn(42, 48).dp
+        }
         GlassCard(
           elevated = true,
-          shape = RoundedCornerShape(28.dp),
+          shape = RoundedCornerShape(26.dp),
           modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -662,7 +696,8 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
               .fillMaxWidth()
-              .padding(horizontal = 10.dp, vertical = 8.dp)
+              .height(68.dp)
+              .padding(horizontal = 10.dp)
           ) {
             dockItems.forEach { dockItem ->
               val pkg = dockItem.packageName.orEmpty()
@@ -674,13 +709,75 @@ fun HomeScreen(
                 label = label,
                 appRepository = appRepository,
                 showLabel = false,
-                iconSizeDp = (settings.iconSizeDp - 2).coerceAtLeast(42).dp,
+                iconSizeDp = dockIconDp,
                 onClick = { onLaunchApp(pkg, dockItem.activityName ?: app?.activityName) },
-                onLongClick = { onOpenOverlay(ActiveOverlay.HOME_EDITOR) },
+                onLongClick = {
+                  if (isEditing) selectedItemForMove = dockItem else contextMenuHomeItem = dockItem
+                },
                 modifier = Modifier.weight(1f)
               )
             }
           }
+        }
+      }
+    }
+  }
+
+  // Home App Quick Context Menu BottomSheet (App Shortcuts, Rearrange, Remove, Info, Uninstall)
+  contextMenuHomeItem?.let { item ->
+    val pkg = item.packageName.orEmpty()
+    val app = appMap[pkg]
+    val displayLabel = appMetaMap[pkg]?.customLabel ?: item.customTitle ?: app?.defaultLabel ?: pkg
+    val shortcuts = remember(pkg) { appRepository.getAppShortcuts(pkg) }
+
+    ModalBottomSheet(onDismissRequest = { contextMenuHomeItem = null }) {
+      Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 20.dp, vertical = 12.dp)
+          .navigationBarsPadding()
+      ) {
+        Text(displayLabel, style = MaterialTheme.typography.titleLarge)
+        Text(
+          if (item.isDock) "Pinned to Dock • $pkg" else "Home Page ${item.pageIndex + 1} • $pkg",
+          style = MaterialTheme.typography.labelSmall,
+          color = palette.textSecondary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (shortcuts.isNotEmpty()) {
+          Text("App Shortcuts", style = MaterialTheme.typography.labelMedium, color = palette.accent)
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            shortcuts.forEach { sc ->
+              FilterChip(
+                selected = false,
+                onClick = {
+                  contextMenuHomeItem = null
+                  appRepository.launchAppShortcut(sc.packageName, sc.id)
+                },
+                label = { Text(sc.label) }
+              )
+            }
+          }
+        }
+
+        HomeContextActionRow(Icons.Rounded.OpenInNew, "Open App") {
+          contextMenuHomeItem = null
+          onLaunchApp(pkg, item.activityName ?: app?.activityName)
+        }
+        HomeContextActionRow(Icons.Rounded.GridView, "Rearrange in Home Studio") {
+          selectedItemForMove = item
+          contextMenuHomeItem = null
+          onOpenOverlay(ActiveOverlay.HOME_EDITOR)
+        }
+        HomeContextActionRow(Icons.Rounded.Info, "App Info") {
+          contextMenuHomeItem = null
+          appRepository.openAppInfo(pkg)
+        }
+        HomeContextActionRow(Icons.Rounded.Delete, "Remove from Home") {
+          contextMenuHomeItem = null
+          onRemoveHomeItem(item)
         }
       }
     }
@@ -698,40 +795,103 @@ fun HomeScreen(
           modifier = Modifier.fillMaxWidth()
         ) {
           Text(folder.title)
-          IconButton(onClick = {
-            onDeleteFolder(folder)
-            openedFolder = null
-          }) {
-            Icon(Icons.Rounded.Delete, contentDescription = "Delete Folder")
+          Row {
+            IconButton(onClick = {
+              folderToEdit = folder
+              openedFolder = null
+            }) {
+              Icon(Icons.Rounded.Edit, contentDescription = "Edit Folder")
+            }
+            IconButton(onClick = {
+              onDeleteFolder(folder)
+              openedFolder = null
+            }) {
+              Icon(Icons.Rounded.Delete, contentDescription = "Delete Folder")
+            }
           }
         }
       },
       text = {
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-          pkgs.forEach { pkg ->
-            val app = appMap[pkg]
-            if (app != null) {
-              AppIconItem(
-                packageName = app.packageName,
-                activityName = app.activityName,
-                label = appMetaMap[pkg]?.customLabel ?: app.defaultLabel,
-                appRepository = appRepository,
-                showLabel = true,
-                iconSizeDp = 46.dp,
-                onClick = {
-                  openedFolder = null
-                  onLaunchApp(app.packageName, app.activityName)
-                }
-              )
+        if (pkgs.isEmpty()) {
+          Text("Folder is empty. Tap the edit icon to add apps.")
+        } else {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            pkgs.forEach { pkg ->
+              val app = appMap[pkg]
+              if (app != null) {
+                AppIconItem(
+                  packageName = app.packageName,
+                  activityName = app.activityName,
+                  label = appMetaMap[pkg]?.customLabel ?: app.defaultLabel,
+                  appRepository = appRepository,
+                  showLabel = true,
+                  iconSizeDp = 46.dp,
+                  onClick = {
+                    openedFolder = null
+                    onLaunchApp(app.packageName, app.activityName)
+                  }
+                )
+              }
             }
           }
         }
       },
       confirmButton = {
         TextButton(onClick = { openedFolder = null }) { Text("Close") }
+      }
+    )
+  }
+
+  // Edit Existing Home Folder Dialog
+  folderToEdit?.let { folder ->
+    var editedTitle by remember(folder) { mutableStateOf(folder.title) }
+    val selected = remember(folder) {
+      mutableStateListOf<String>().apply {
+        addAll(folder.packageNamesCsv.split(",").filter { it.isNotBlank() })
+      }
+    }
+    AlertDialog(
+      onDismissRequest = { folderToEdit = null },
+      title = { Text("Edit Folder") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = editedTitle,
+            onValueChange = { editedTitle = it },
+            label = { Text("Folder Name") },
+            singleLine = true
+          )
+          LazyColumn(modifier = Modifier.height(220.dp)) {
+            items(installedApps.take(50), key = { it.componentKey }) { app ->
+              val checked = app.packageName in selected
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    if (checked) selected.remove(app.packageName) else selected.add(app.packageName)
+                  }
+                  .padding(vertical = 4.dp)
+              ) {
+                Checkbox(checked = checked, onCheckedChange = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(app.defaultLabel)
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          onUpdateFolder(folder, selected.toList(), editedTitle)
+          folderToEdit = null
+        }) { Text("Save") }
+      },
+      dismissButton = {
+        TextButton(onClick = { folderToEdit = null }) { Text("Cancel") }
       }
     )
   }
@@ -863,26 +1023,56 @@ private fun FolderTile(
   onLongClick: () -> Unit
 ) {
   val palette = LocalAetherPalette.current
+  val cellHeight = if (showLabel) iconSizeDp + 28.dp else iconSizeDp + 8.dp
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
     modifier = Modifier
-      .clip(RoundedCornerShape(18.dp))
+      .fillMaxWidth()
+      .defaultMinSize(minHeight = cellHeight)
+      .clip(RoundedCornerShape(16.dp))
       .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-      .padding(vertical = 4.dp)
+      .padding(horizontal = 2.dp, vertical = 4.dp)
   ) {
     GlassCard(
       elevated = true,
-      shape = RoundedCornerShape(18.dp),
+      shape = RoundedCornerShape(16.dp),
       modifier = Modifier.size(iconSizeDp)
     ) {
       Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-        Icon(Icons.Rounded.Folder, contentDescription = title, tint = palette.accent, modifier = Modifier.size(iconSizeDp * 0.56f))
+        Icon(Icons.Rounded.Folder, contentDescription = title, tint = palette.accent, modifier = Modifier.size(iconSizeDp * 0.54f))
       }
     }
     if (showLabel) {
       Spacer(modifier = Modifier.height(5.dp))
-      Text(title, style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, maxLines = 1)
+      Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.textPrimary,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+      )
     }
+  }
+}
+
+@Composable
+private fun HomeContextActionRow(
+  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  label: String,
+  onClick: () -> Unit
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(12.dp))
+      .clickable(onClick = onClick)
+      .padding(horizontal = 12.dp, vertical = 12.dp)
+  ) {
+    Icon(icon, contentDescription = null, tint = LocalAetherPalette.current.accent)
+    Spacer(modifier = Modifier.width(12.dp))
+    Text(label, style = MaterialTheme.typography.bodyLarge)
   }
 }
 
@@ -895,13 +1085,15 @@ private fun EditorToolButton(
   val palette = LocalAetherPalette.current
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
     modifier = Modifier
+      .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
       .clip(RoundedCornerShape(14.dp))
       .clickable(onClick = onClick)
       .padding(horizontal = 8.dp, vertical = 6.dp)
   ) {
-    Icon(icon, contentDescription = label, tint = palette.accent, modifier = Modifier.size(22.dp))
+    Icon(icon, contentDescription = label, tint = palette.accent, modifier = Modifier.size(20.dp))
     Spacer(modifier = Modifier.height(3.dp))
-    Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textPrimary)
+    Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, maxLines = 1)
   }
 }

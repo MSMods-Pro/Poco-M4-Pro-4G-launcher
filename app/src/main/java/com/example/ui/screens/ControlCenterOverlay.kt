@@ -11,8 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -62,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.preferences.ColorAppearanceMode
 import com.example.data.preferences.LauncherSettings
@@ -72,7 +71,14 @@ import com.example.ui.components.GlassCard
 import com.example.ui.theme.AetherFonts
 import com.example.ui.theme.LocalAetherPalette
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class CcTileSpec(
+  val title: String,
+  val subtitle: String,
+  val icon: ImageVector,
+  val active: Boolean,
+  val onClick: () -> Unit
+)
+
 @Composable
 fun ControlCenterOverlay(
   visible: Boolean,
@@ -90,8 +96,91 @@ fun ControlCenterOverlay(
 ) {
   val palette = LocalAetherPalette.current
   var sliderBrightness by remember(snapshot.brightness01) { mutableFloatStateOf(snapshot.brightness01) }
+  var sliderMediaVolume by remember(snapshot.mediaVolume01) { mutableFloatStateOf(snapshot.mediaVolume01) }
   val enabledIds = remember(settings.ccShortcutsCsv) {
     settings.ccShortcutsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+  }
+
+  val tileSpecs = remember(enabledIds, snapshot, torchEnabled, settings.colorMode) {
+    buildList {
+      if ("wifi" in enabledIds) {
+        add(
+          CcTileSpec(
+            title = "Wi-Fi",
+            subtitle = if (snapshot.isWifiEnabled) "Connected" else "Open Panel",
+            icon = Icons.Rounded.Wifi,
+            active = snapshot.isWifiEnabled,
+            onClick = {
+              systemHelper.openWifiPanel()
+              onRefreshSnapshot()
+            }
+          )
+        )
+      }
+      if ("bluetooth" in enabledIds) {
+        add(
+          CcTileSpec(
+            title = "Bluetooth",
+            subtitle = if (snapshot.isBluetoothEnabled) "Enabled" else "Settings",
+            icon = Icons.Rounded.Bluetooth,
+            active = snapshot.isBluetoothEnabled,
+            onClick = {
+              systemHelper.openBluetoothSettings()
+              onRefreshSnapshot()
+            }
+          )
+        )
+      }
+      if ("flashlight" in enabledIds) {
+        add(
+          CcTileSpec(
+            title = "Flashlight",
+            subtitle = if (torchEnabled) "On" else "Off",
+            icon = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+            active = torchEnabled,
+            onClick = {
+              val ok = systemHelper.toggleFlashlight(!torchEnabled)
+              if (!ok) onNotify("Flashlight hardware unavailable on this device")
+            }
+          )
+        )
+      }
+      if ("airplane" in enabledIds) {
+        add(
+          CcTileSpec(
+            title = "Airplane",
+            subtitle = if (snapshot.isAirplaneModeOn) "On" else "Settings",
+            icon = Icons.Rounded.AirplanemodeActive,
+            active = snapshot.isAirplaneModeOn,
+            onClick = { systemHelper.openAirplaneModeSettings() }
+          )
+        )
+      }
+      if ("sound" in enabledIds) {
+        add(
+          CcTileSpec(
+            title = "Sound",
+            subtitle = snapshot.ringerModeLabel,
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            active = snapshot.ringerModeLabel == "Normal",
+            onClick = { systemHelper.openSoundPanel() }
+          )
+        )
+      }
+      if ("darkmode" in enabledIds) {
+        val isDark = settings.colorMode == ColorAppearanceMode.DARK ||
+          (settings.colorMode == ColorAppearanceMode.AUTO && snapshot.isNightModeOn)
+        add(
+          CcTileSpec(
+            title = "Dark Mode",
+            subtitle = if (isDark) "Dark Glass" else "Light Glass",
+            icon = Icons.Rounded.DarkMode,
+            active = isDark,
+            onClick = onToggleDarkMode
+          )
+        )
+      }
+    }
   }
 
   AnimatedVisibility(
@@ -137,7 +226,7 @@ fun ControlCenterOverlay(
               color = palette.accent
             )
             Text(
-              text = "System & Quick Toggles",
+              text = "Control Center",
               style = MaterialTheme.typography.titleLarge,
               color = palette.textPrimary
             )
@@ -164,107 +253,56 @@ fun ControlCenterOverlay(
           }
         }
 
-        // Connectivity & Quick Toggles Grid
-        GlassCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            maxItemsInEachRow = 3,
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(14.dp)
-          ) {
-            if ("wifi" in enabledIds) {
-              ControlTile(
-                title = "Wi-Fi",
-                subtitle = if (snapshot.isWifiEnabled) "Connected" else "Open Panel",
-                icon = Icons.Rounded.Wifi,
-                active = snapshot.isWifiEnabled,
-                onClick = {
-                  systemHelper.openWifiPanel()
-                  onRefreshSnapshot()
-                },
-                modifier = Modifier.weight(1f)
-              )
-            }
-            if ("bluetooth" in enabledIds) {
-              ControlTile(
-                title = "Bluetooth",
-                subtitle = if (snapshot.isBluetoothEnabled) "Enabled" else "Settings",
-                icon = Icons.Rounded.Bluetooth,
-                active = snapshot.isBluetoothEnabled,
-                onClick = {
-                  systemHelper.openBluetoothSettings()
-                  onRefreshSnapshot()
-                },
-                modifier = Modifier.weight(1f)
-              )
-            }
-            if ("flashlight" in enabledIds) {
-              ControlTile(
-                title = "Flashlight",
-                subtitle = if (torchEnabled) "On" else "Off",
-                icon = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                active = torchEnabled,
-                onClick = {
-                  val ok = systemHelper.toggleFlashlight(!torchEnabled)
-                  if (!ok) onNotify("Flashlight hardware unavailable on this device")
-                },
-                modifier = Modifier.weight(1f)
-              )
-            }
-            if ("airplane" in enabledIds) {
-              ControlTile(
-                title = "Airplane",
-                subtitle = if (snapshot.isAirplaneModeOn) "On" else "Settings",
-                icon = Icons.Rounded.AirplanemodeActive,
-                active = snapshot.isAirplaneModeOn,
-                onClick = { systemHelper.openAirplaneModeSettings() },
-                modifier = Modifier.weight(1f)
-              )
-            }
-            if ("sound" in enabledIds) {
-              ControlTile(
-                title = "Sound",
-                subtitle = snapshot.ringerModeLabel,
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                active = snapshot.ringerModeLabel == "Normal",
-                onClick = { systemHelper.openSoundPanel() },
-                modifier = Modifier.weight(1f)
-              )
-            }
-            if ("darkmode" in enabledIds) {
-              val isDark = settings.colorMode == ColorAppearanceMode.DARK ||
-                (settings.colorMode == ColorAppearanceMode.AUTO && snapshot.isNightModeOn)
-              ControlTile(
-                title = "Dark Mode",
-                subtitle = if (isDark) "Dark Glass" else "Light Glass",
-                icon = Icons.Rounded.DarkMode,
-                active = isDark,
-                onClick = onToggleDarkMode,
-                modifier = Modifier.weight(1f)
-              )
+        // Uniform 3-Column Connectivity & Quick Toggles Grid
+        if (tileSpecs.isNotEmpty()) {
+          GlassCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+            Column(
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+            ) {
+              tileSpecs.chunked(3).forEach { rowTiles ->
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  rowTiles.forEach { tile ->
+                    ControlTile(
+                      title = tile.title,
+                      subtitle = tile.subtitle,
+                      icon = tile.icon,
+                      active = tile.active,
+                      onClick = tile.onClick,
+                      modifier = Modifier.weight(1f)
+                    )
+                  }
+                  repeat(3 - rowTiles.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                  }
+                }
+              }
             }
           }
         }
 
-        // Brightness Control Card
+        // Brightness Control Card (Compact uniform height)
         if ("brightness" in enabledIds) {
           GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
               ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                  Icon(Icons.Rounded.Brightness6, contentDescription = "Brightness", tint = palette.accent)
+                  Icon(Icons.Rounded.Brightness6, contentDescription = "Brightness", tint = palette.accent, modifier = Modifier.size(20.dp))
                   Spacer(modifier = Modifier.width(8.dp))
                   Text("Display Brightness", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                 }
                 if (!snapshot.canWriteSettings) {
                   TextButton(onClick = { systemHelper.openWriteSettingsPermission() }) {
-                    Text("Grant Access", color = palette.accent)
+                    Text("Grant", color = palette.accent)
                   }
                 } else {
                   Text(
@@ -288,13 +326,42 @@ fun ControlCenterOverlay(
                 ),
                 modifier = Modifier.testTag("cc_brightness_slider")
               )
-              if (!snapshot.canWriteSettings) {
+            }
+          }
+        }
+
+        // Media Volume Slider Card (Matches Brightness height)
+        if ("sound" in enabledIds) {
+          GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "Media Volume", tint = palette.accent, modifier = Modifier.size(20.dp))
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text("Media Volume", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                }
                 Text(
-                  text = "Android requires Modify System Settings permission to adjust system brightness directly.",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = palette.textSecondary
+                  "${(sliderMediaVolume * 100).toInt()}%",
+                  style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherFonts.JetBrainsMono),
+                  color = palette.accent
                 )
               }
+              Slider(
+                value = sliderMediaVolume,
+                onValueChange = { v ->
+                  sliderMediaVolume = v
+                  systemHelper.setMediaVolume(v)
+                },
+                colors = SliderDefaults.colors(
+                  thumbColor = palette.accent,
+                  activeTrackColor = palette.accent
+                ),
+                modifier = Modifier.testTag("cc_volume_slider")
+              )
             }
           }
         }
@@ -311,68 +378,83 @@ fun ControlCenterOverlay(
               horizontalArrangement = Arrangement.SpaceBetween,
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
+              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(
                   imageVector = if (battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
                   contentDescription = "Battery Status",
                   tint = palette.accent,
-                  modifier = Modifier.size(28.dp)
+                  modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                   Text(
                     text = "${battery.levelPercent}% • ${battery.statusLabel}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                   )
                   Text(
-                    text = "Health: ${battery.healthLabel} • ${"%.1f".format(battery.temperatureC)}°C • ${"%.2f".format(battery.voltageV)}V",
+                    text = "${battery.healthLabel} • ${"%.1f".format(battery.temperatureC)}°C • ${"%.2f".format(battery.voltageV)}V",
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                   )
                 }
               }
+              Spacer(modifier = Modifier.width(8.dp))
               Text("Details", style = MaterialTheme.typography.labelMedium, color = palette.accent)
             }
           }
         }
 
-        // System Shortcuts Row
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          if ("display" in enabledIds) {
-            GlassCard(
-              modifier = Modifier
-                .weight(1f)
-                .clickable { systemHelper.openDisplaySettings() }
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(14.dp)
+        // System Shortcuts Row (Equal 50dp height cards)
+        if ("display" in enabledIds || "settings" in enabledIds) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            if ("display" in enabledIds) {
+              GlassCard(
+                modifier = Modifier
+                  .weight(1f)
+                  .height(50.dp)
+                  .clickable { systemHelper.openDisplaySettings() }
               ) {
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Display Settings", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Center,
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp)
+                ) {
+                  Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text("Display", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary, maxLines = 1)
+                }
               }
             }
-          }
-          if ("settings" in enabledIds) {
-            GlassCard(
-              modifier = Modifier
-                .weight(1f)
-                .clickable { systemHelper.openDeviceSettings() }
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(14.dp)
+            if ("settings" in enabledIds) {
+              GlassCard(
+                modifier = Modifier
+                  .weight(1f)
+                  .height(50.dp)
+                  .clickable { systemHelper.openDeviceSettings() }
               ) {
-                Icon(Icons.Rounded.Tune, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Device Settings", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Center,
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp)
+                ) {
+                  Icon(Icons.Rounded.Tune, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text("Device Settings", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary, maxLines = 1)
+                }
               }
             }
           }
@@ -394,16 +476,18 @@ private fun ControlTile(
   val palette = LocalAetherPalette.current
   val containerBg = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase
   Column(
+    verticalArrangement = Arrangement.SpaceBetween,
     modifier = modifier
+      .height(84.dp)
       .clip(RoundedCornerShape(18.dp))
       .background(containerBg)
       .clickable(onClick = onClick)
-      .padding(12.dp)
+      .padding(11.dp)
   ) {
     Box(
       contentAlignment = Alignment.Center,
       modifier = Modifier
-        .size(34.dp)
+        .size(32.dp)
         .clip(CircleShape)
         .background(if (active) palette.accent else palette.textSecondary.copy(alpha = 0.18f))
     ) {
@@ -411,11 +495,24 @@ private fun ControlTile(
         imageVector = icon,
         contentDescription = title,
         tint = if (active) MaterialTheme.colorScheme.onPrimary else palette.textPrimary,
-        modifier = Modifier.size(18.dp)
+        modifier = Modifier.size(17.dp)
       )
     }
-    Spacer(modifier = Modifier.height(8.dp))
-    Text(title, style = MaterialTheme.typography.labelMedium, color = palette.textPrimary, maxLines = 1)
-    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+    Column {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = palette.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.textSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
   }
 }

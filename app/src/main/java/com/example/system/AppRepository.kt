@@ -58,6 +58,8 @@ class AppRepository(private val context: Context) {
     iconCache.evictAll()
   }
 
+  fun cachedIconCount(): Int = iconCache.size()
+
   fun observePackageChanges(): Flow<Unit> = callbackFlow {
     val receiver = object : BroadcastReceiver() {
       override fun onReceive(ctx: Context?, intent: Intent?) {
